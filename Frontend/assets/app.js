@@ -3,13 +3,10 @@
     const BHOPAL_CENTER = [23.2599, 77.4126];
     const INDIA_BOUNDS = [[6.5, 68.1], [37.2, 97.5]];
     const WALKING_ROUTER_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/driving";
-    const DEMO_PLACES = {
-      "connaught place": { name: "Connaught Place", lat: 28.6315, lon: 77.2167 },
-      "india gate": { name: "India Gate", lat: 28.6129, lon: 77.2295 },
-      "new delhi railway station": { name: "New Delhi Railway Station", lat: 28.6430, lon: 77.2197 },
-      "jantar mantar": { name: "Jantar Mantar", lat: 28.6271, lon: 77.2166 },
-      "lodhi garden": { name: "Lodhi Garden", lat: 28.5933, lon: 77.2190 },
-      "rashtrapati bhavan": { name: "Rashtrapati Bhavan", lat: 28.6143, lon: 77.1994 }
+    const BHOPAL_LANDMARKS = {
+      "bharat bhavan": { name: "Bharat Bhavan", lat: 23.24659, lon: 77.39281 },
+      "bhopal junction": { name: "Bhopal Junction", lat: 23.26649, lon: 77.41308 },
+      "rani kamalapati railway station": { name: "Rani Kamalapati Railway Station", lat: 23.22088, lon: 77.43937 }
     };
 
     const byId = (id) => document.getElementById(id);
@@ -399,7 +396,7 @@
 
     async function resolvePlace(query) {
       const normalized = query.trim().toLowerCase();
-      const knownPlace = DEMO_PLACES[normalized];
+      const knownPlace = BHOPAL_LANDMARKS[normalized];
       if (knownPlace) return knownPlace;
       const coordinates = query.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
       if (coordinates) {
