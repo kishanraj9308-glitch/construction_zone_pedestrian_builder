@@ -1,6 +1,8 @@
 "use strict";
 
-    const DEMO_CENTER = [28.6275, 77.2215];
+    const INDIA_CENTER = [22.5937, 78.9629];
+    const INDIA_BOUNDS = [[6.5, 68.1], [37.2, 97.5]];
+    const WALKING_ROUTER_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/driving";
     const DEMO_PLACES = {
       "connaught place": { name: "Connaught Place", lat: 28.6315, lon: 77.2167 },
       "india gate": { name: "India Gate", lat: 28.6129, lon: 77.2295 },
@@ -19,9 +21,12 @@
     let routeLayer;
     let endpointsLayer;
     let currentLocationMarker;
+    let pendingZoneMarker;
     let routeCount = 0;
     let geocodeQueue = Promise.resolve();
     let lastGeocodeAt = 0;
+    let mapSelectionMode = null;
+    const placeSuggestionCache = new Map();
 
     function notify(message, kind) {
       const toast = document.createElement("div");
@@ -90,6 +95,15 @@
       });
     }
 
+    function createDirectionIcon(angle) {
+      return L.divIcon({
+        className: "route-direction-icon",
+        html: `<span class="route-direction-arrow" style="transform:rotate(${angle.toFixed(1)}deg)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#168b66" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 7 7-7 7"/></svg></span>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+    }
+
     function initializeMap() {
       if (!window.L) {
         byId("map").innerHTML = '<div style="padding:24px;color:#566477;font-size:13px">The map library could not load. Check your internet connection and reload this page.</div>';
@@ -98,16 +112,18 @@
         notify("The map library could not load. Check your internet connection.", "error");
         return;
       }
-      map = L.map("map", { scrollWheelZoom: false }).setView(DEMO_CENTER, 14);
+      map = L.map("map", { scrollWheelZoom: true }).setView(INDIA_CENTER, 5);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>'
       }).addTo(map);
+      map.setMaxBounds(INDIA_BOUNDS);
+      map.on("click", handleMapSelection);
       zonesLayer = L.layerGroup().addTo(map);
       routeLayer = L.layerGroup().addTo(map);
       endpointsLayer = L.layerGroup().addTo(map);
-      currentLocationMarker = L.marker(DEMO_CENTER, { icon: createMarkerIcon("current"), title: "Demo current location" })
-        .bindTooltip("Demo current location").addTo(map);
+      currentLocationMarker = L.marker(INDIA_CENTER, { icon: createMarkerIcon("current"), title: "Map selection point" })
+        .bindTooltip("Map selection point").addTo(map);
       renderZoneList();
       updateStatistics();
       window.setTimeout(() => map.invalidateSize(), 120);
@@ -241,6 +257,142 @@
       if (routeLayer) clearRoute();
     }
 
+    function isIndianPinCode(query) {
+      return /^\d{6}$/.test(query.replace(/\s+/g, ""));
+    }
+
+    function getNominatimSearchUrl(query) {
+      const parameters = new URLSearchParams({ format: "jsonv2", limit: "1" });
+      if (isIndianPinCode(query)) {
+        parameters.set("postalcode", query.replace(/\s+/g, ""));
+        parameters.set("country", "India");
+      } else {
+        parameters.set("countrycodes", "in");
+        parameters.set("q", query);
+      }
+      return `https://nominatim.openstreetmap.org/search?${parameters.toString()}`;
+    }
+
+    function searchNominatim(query) {
+      const request = geocodeQueue.then(async () => {
+        const wait = Math.max(0, 1100 - (Date.now() - lastGeocodeAt));
+        if (wait > 0) await new Promise((resolve) => window.setTimeout(resolve, wait));
+        lastGeocodeAt = Date.now();
+        const response = await fetch(getNominatimSearchUrl(query), {
+          headers: { "Accept": "application/json" }
+        });
+        if (!response.ok) throw new Error(`Place search failed with status ${response.status}.`);
+        const results = await response.json();
+        if (!Array.isArray(results)) throw new Error("The location search returned invalid results.");
+        return results;
+      });
+      geocodeQueue = request.then(() => undefined, () => undefined);
+      return request;
+    }
+
+    async function fetchPlaceSuggestions(query, signal) {
+      const parameters = new URLSearchParams({
+        q: isIndianPinCode(query) ? query.replace(/\s+/g, "") : query,
+        limit: "6",
+        lang: "en",
+        countrycode: "in"
+      });
+      const response = await fetch(`https://photon.komoot.io/api/?${parameters.toString()}`, {
+        headers: { "Accept": "application/json" },
+        signal
+      });
+      if (!response.ok) throw new Error(`Location suggestions failed with status ${response.status}.`);
+      let result;
+      try {
+        result = await response.json();
+      } catch (error) {
+        throw new Error("The location suggestion service returned invalid data.");
+      }
+      if (!result || !Array.isArray(result.features)) {
+        throw new Error("The location suggestion service returned invalid data.");
+      }
+      const places = [];
+      result.features.forEach((feature) => {
+        if (!feature || !feature.properties) return;
+        const properties = feature.properties;
+        const coordinates = feature.geometry && feature.geometry.coordinates;
+        if (!Array.isArray(coordinates) || coordinates.length < 2) return;
+        const lon = Number(coordinates[0]);
+        const lat = Number(coordinates[1]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+          lat < INDIA_BOUNDS[0][0] || lat > INDIA_BOUNDS[1][0] ||
+          lon < INDIA_BOUNDS[0][1] || lon > INDIA_BOUNDS[1][1]) return;
+        const labelParts = [properties.name || properties.city || properties.postcode, properties.city, properties.state, properties.postcode]
+          .filter((part, index, all) => typeof part === "string" && part.trim() && all.indexOf(part) === index);
+        if (labelParts.length === 0) return;
+        places.push({ name: labelParts.join(", "), lat, lon });
+      });
+      return places;
+    }
+
+    function attachPlaceSuggestions(input, hintId) {
+      const suggestions = byId(input.getAttribute("list"));
+      const hint = byId(hintId);
+      const defaultHint = input.id === "zone-location"
+        ? "Search by Indian city or PIN code."
+        : "Type an Indian city or six-digit PIN code to see matching locations.";
+      const showSuggestions = (places) => {
+        suggestions.replaceChildren();
+        places.forEach((place) => {
+          const option = document.createElement("option");
+          option.value = place.name;
+          suggestions.appendChild(option);
+        });
+      };
+      let timer;
+      let controller;
+      input.addEventListener("input", () => {
+        window.clearTimeout(timer);
+        if (controller) controller.abort();
+        const query = input.value.trim();
+        const normalized = query.toLowerCase();
+        suggestions.replaceChildren();
+        if (!query) {
+          hint.textContent = defaultHint;
+          return;
+        }
+        if (placeSuggestionCache.has(normalized)) {
+          const places = placeSuggestionCache.get(normalized);
+          showSuggestions(places);
+          hint.textContent = places.length
+            ? "Location found. Choose a suggestion or enter another city or PIN code."
+            : "No matching locations found. Check the spelling or pick a point on the map.";
+          return;
+        }
+        if (query.length < 2 || /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(query)) {
+          hint.textContent = "Enter a city name or six-digit PIN code, or select a point on the map.";
+          return;
+        }
+        hint.textContent = "Searching locations across India…";
+        timer = window.setTimeout(async () => {
+          controller = new AbortController();
+          try {
+            const places = await fetchPlaceSuggestions(query, controller.signal);
+            if (input.value.trim().toLowerCase() !== normalized) return;
+            placeSuggestionCache.set(normalized, places);
+            places.forEach((place) => placeSuggestionCache.set(place.name.toLowerCase(), [place]));
+            showSuggestions(places);
+            if (document.activeElement === input) {
+              hint.textContent = places.length
+                ? `${places.length} matching locations. Choose a suggestion or keep typing.`
+                : "No matching locations found. Check the spelling or pick a point on the map.";
+            }
+          } catch (error) {
+            if (error && error.name === "AbortError") return;
+            console.error("Could not load location suggestions:", error);
+            if (input.value.trim().toLowerCase() === normalized && document.activeElement === input) {
+              hint.textContent = "Suggestions are unavailable. You can still enter a city or PIN code and search.";
+            }
+          }
+        }, 350);
+      });
+    }
+
     async function resolvePlace(query) {
       const normalized = query.trim().toLowerCase();
       const knownPlace = DEMO_PLACES[normalized];
@@ -252,23 +404,16 @@
         if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) return { name: query, lat, lon };
         throw new Error("Coordinates must be within latitude -90 to 90 and longitude -180 to 180.");
       }
-      const request = geocodeQueue.then(async () => {
-        const wait = Math.max(0, 1100 - (Date.now() - lastGeocodeAt));
-        if (wait > 0) await new Promise((resolve) => window.setTimeout(resolve, wait));
-        lastGeocodeAt = Date.now();
-        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=${encodeURIComponent(query)}`, {
-          headers: { "Accept": "application/json" }
-        });
-        if (!response.ok) throw new Error(`Place search failed with status ${response.status}.`);
-        const results = await response.json();
-        if (results.length === 0) throw new Error(`No location found for "${query}" in India. Try a nearby street or well-known place.`);
-        const lat = Number(results[0].lat);
-        const lon = Number(results[0].lon);
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error(`The location search returned invalid coordinates for "${query}".`);
-        return { name: query, lat, lon };
-      });
-      geocodeQueue = request.then(() => undefined, () => undefined);
-      return request;
+      const cachedSuggestions = placeSuggestionCache.get(normalized);
+      if (cachedSuggestions && cachedSuggestions.length > 0) {
+        return { ...cachedSuggestions[0], name: query.trim() };
+      }
+      const results = await searchNominatim(query);
+      if (results.length === 0) throw new Error(`No location found for "${query}" in India. Try a city name or six-digit PIN code.`);
+      const lat = Number(results[0].lat);
+      const lon = Number(results[0].lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error(`The location search returned invalid coordinates for "${query}".`);
+      return { name: query, lat, lon };
     }
 
     function toLocalMeters(point, origin) {
@@ -365,12 +510,191 @@
       };
     }
 
+    function simplifySafeRoute(points, origin) {
+      const obstacles = zones.filter((zone) => zone.active).map((zone) => ({
+        ...toLocalMeters({ lat: zone.lat, lon: zone.lon }, origin),
+        radius: zone.radius
+      }));
+      const localPoints = points.map((point) => toLocalMeters(point, origin));
+      const simplified = [points[0]];
+      let current = 0;
+      while (current < points.length - 1) {
+        let next = points.length - 1;
+        while (next > current + 1 && obstacles.some((obstacle) =>
+          segmentDistance(obstacle, localPoints[current], localPoints[next]) < obstacle.radius + 3
+        )) {
+          next -= 1;
+        }
+        simplified.push(points[next]);
+        current = next;
+      }
+      return simplified;
+    }
+
+    async function getWalkingRoute(start, end, safeRoute) {
+      const origin = { lat: (start.lat + end.lat) / 2, lon: (start.lon + end.lon) / 2 };
+      const waypoints = simplifySafeRoute(safeRoute.points, origin);
+      const coordinates = waypoints.map((point) => `${point.lon},${point.lat}`).join(";");
+      let response;
+      try {
+        response = await fetch(`${WALKING_ROUTER_URL}/${coordinates}?overview=full&geometries=geojson&steps=false`, {
+          headers: { "Accept": "application/json" }
+        });
+      } catch (error) {
+        throw new Error("Could not reach the OpenStreetMap walking router. Check your internet connection and try again.");
+      }
+      if (!response.ok) throw new Error(`The OpenStreetMap walking router failed (${response.status}).`);
+      let result;
+      try {
+        result = await response.json();
+      } catch (error) {
+        throw new Error("The OpenStreetMap walking router returned invalid data.");
+      }
+      const route = result && Array.isArray(result.routes) ? result.routes[0] : null;
+      if (!result || result.code !== "Ok" || !route || !route.geometry || !Array.isArray(route.geometry.coordinates)) {
+        throw new Error("No walkable road route was found between these locations. Try different points.");
+      }
+      if (route.geometry.coordinates.some((coordinate) => !Array.isArray(coordinate) || coordinate.length < 2)) {
+        throw new Error("The OpenStreetMap walking router returned an invalid route.");
+      }
+      const points = route.geometry.coordinates.map((coordinate) => ({
+        lat: Number(coordinate[1]),
+        lon: Number(coordinate[0])
+      }));
+      if (points.length < 2 || points.some((point) =>
+        !Number.isFinite(point.lat) || !Number.isFinite(point.lon)
+      ) || !Number.isFinite(route.distance) || route.distance <= 0) {
+        throw new Error("The OpenStreetMap walking router returned an invalid route.");
+      }
+      return { points, distance: route.distance };
+    }
+
+    function ensureRouteAvoidsZones(points, start, end) {
+      const origin = { lat: (start.lat + end.lat) / 2, lon: (start.lon + end.lon) / 2 };
+      const localPoints = points.map((point) => toLocalMeters(point, origin));
+      for (const zone of zones.filter((item) => item.active)) {
+        const obstacle = {
+          ...toLocalMeters({ lat: zone.lat, lon: zone.lon }, origin),
+          radius: zone.radius
+        };
+        const intersects = localPoints.slice(1).some((point, index) =>
+          segmentDistance(obstacle, localPoints[index], point) < obstacle.radius + 3
+        );
+        if (intersects) {
+          throw new Error(`The walking route crosses the active construction zone "${zone.name}". Choose different points or update the zone.`);
+        }
+      }
+    }
+
+    function addRouteDirectionArrows(points) {
+      const projected = points.map((point) => map.latLngToLayerPoint([point.lat, point.lon]));
+      const segmentLengths = projected.slice(1).map((point, index) => point.distanceTo(projected[index]));
+      const totalLength = segmentLengths.reduce((sum, length) => sum + length, 0);
+      if (totalLength === 0) return;
+      [0.25, 0.5, 0.75].forEach((fraction) => {
+        let remaining = totalLength * fraction;
+        for (let index = 0; index < segmentLengths.length; index += 1) {
+          const length = segmentLengths[index];
+          if (remaining <= length || index === segmentLengths.length - 1) {
+            const startPoint = projected[index];
+            const endPoint = projected[index + 1];
+            const ratio = length === 0 ? 0 : Math.min(1, remaining / length);
+            const location = L.point(
+              startPoint.x + (endPoint.x - startPoint.x) * ratio,
+              startPoint.y + (endPoint.y - startPoint.y) * ratio
+            );
+            const angle = Math.atan2(endPoint.y - startPoint.y, endPoint.x - startPoint.x) * 180 / Math.PI;
+            L.marker(map.layerPointToLatLng(location), {
+              icon: createDirectionIcon(angle),
+              interactive: false,
+              keyboard: false,
+              zIndexOffset: 1000
+            }).addTo(routeLayer);
+            break;
+          }
+          remaining -= length;
+        }
+      });
+    }
+
     function clearRoute() {
       if (routeLayer) routeLayer.clearLayers();
       if (endpointsLayer) endpointsLayer.clearLayers();
       if (routeResultVisible()) byId("route-result").classList.remove("visible");
       routeCount = 0;
       updateStatistics();
+    }
+
+    function updateMapSelectionButton() {
+      const routeButton = byId("select-on-map-button");
+      const zoneButton = byId("pick-zone-map-button");
+      if (routeButton) {
+        routeButton.textContent = mapSelectionMode === "route" ? "Cancel map selection" : "Select points on map";
+        routeButton.setAttribute("aria-pressed", String(mapSelectionMode === "route"));
+      }
+      if (zoneButton) {
+        zoneButton.textContent = mapSelectionMode === "zone" ? "Cancel map selection" : "Pick zone on map";
+        zoneButton.setAttribute("aria-pressed", String(mapSelectionMode === "zone"));
+      }
+      const status = byId("map-selection-status");
+      status.classList.toggle("active", Boolean(mapSelectionMode));
+      status.textContent = mapSelectionMode === "route"
+        ? byId("start-input").value.trim()
+          ? "Starting point selected. Click the map again to choose a destination."
+          : "Click the map to choose a starting point. Then click again for your destination."
+        : mapSelectionMode === "zone"
+          ? "Click the map to choose the construction zone location."
+          : "Zoom or pan, then select locations directly on the map.";
+      if (map) map.getContainer().classList.toggle("is-selecting", Boolean(mapSelectionMode));
+    }
+
+    function startMapSelection(mode) {
+      mapSelectionMode = mapSelectionMode === mode ? null : mode;
+      if (mapSelectionMode === "route") {
+        byId("start-input").value = "";
+        byId("end-input").value = "";
+        clearRoute();
+        notify("Map selection: click once for the starting point, then once for the destination.", "info");
+      } else if (mapSelectionMode === "zone") {
+        if (pendingZoneMarker) endpointsLayer.removeLayer(pendingZoneMarker);
+        notify("Click the map to place the construction zone.", "info");
+      } else {
+        notify("Map selection cancelled.", "info");
+      }
+      updateMapSelectionButton();
+    }
+
+    function handleMapSelection(event) {
+      if (!mapSelectionMode) return;
+      const lat = event.latlng.lat;
+      const lon = event.latlng.lng;
+      const coordinates = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+
+      if (mapSelectionMode === "zone") {
+        byId("zone-location").value = coordinates;
+        if (pendingZoneMarker) endpointsLayer.removeLayer(pendingZoneMarker);
+        pendingZoneMarker = L.marker([lat, lon], {
+          icon: createMarkerIcon("current"),
+          title: "Selected construction zone location"
+        }).bindTooltip("Selected construction zone location").addTo(endpointsLayer);
+        mapSelectionMode = null;
+        updateMapSelectionButton();
+        notify("Construction zone location selected. Enter the zone name and add it.");
+        return;
+      }
+
+      if (!byId("start-input").value.trim()) {
+        byId("start-input").value = coordinates;
+        currentLocationMarker.setLatLng([lat, lon]).bindTooltip("Selected start point");
+        updateMapSelectionButton();
+        notify("Starting point selected. Now click the destination.");
+      } else if (!byId("end-input").value.trim()) {
+        byId("end-input").value = coordinates;
+        mapSelectionMode = null;
+        updateMapSelectionButton();
+        notify("Destination selected.");
+        findRoute();
+      }
     }
 
     function routeResultVisible() {
@@ -408,7 +732,9 @@
           resolvePlace(byId("start-input").value),
           resolvePlace(byId("end-input").value)
         ]);
-        const route = buildSafeRoute(start, end);
+        const safeRoute = buildSafeRoute(start, end);
+        const route = await getWalkingRoute(start, end, safeRoute);
+        ensureRouteAvoidsZones(route.points, start, end);
         routeLayer.clearLayers();
         endpointsLayer.clearLayers();
         const latLngs = route.points.map((point) => [point.lat, point.lon]);
@@ -425,8 +751,9 @@
         byId("route-result").classList.add("visible");
         routeCount = 1;
         updateStatistics();
-        map.fitBounds(L.latLngBounds(latLngs).pad(0.2), { maxZoom: 17, animate: true });
-        if (!settings.quiet) notify("A simulated safe detour is displayed. Active construction zones are avoided.");
+        map.fitBounds(L.latLngBounds(latLngs).pad(0.2), { maxZoom: 17, animate: false });
+        addRouteDirectionArrows(route.points);
+        if (!settings.quiet) notify("A pedestrian route following mapped paths is displayed.");
       } catch (error) {
         clearRoute();
         console.error("Could not find a safe route:", error);
@@ -444,9 +771,23 @@
       findRoute();
     });
 
+    [
+      [byId("start-input"), "place-search-hint"],
+      [byId("end-input"), "place-search-hint"],
+      [byId("zone-location"), "zone-place-search-hint"]
+    ].forEach(([input, hintId]) => attachPlaceSuggestions(input, hintId));
+
     byId("clear-route-button").addEventListener("click", () => {
       clearRoute();
       notify("Route cleared from the map.", "info");
+    });
+
+    byId("select-on-map-button").addEventListener("click", () => {
+      startMapSelection("route");
+    });
+
+    byId("pick-zone-map-button").addEventListener("click", () => {
+      startMapSelection("zone");
     });
 
     byId("logout-button").addEventListener("click", async (event) => {
@@ -511,6 +852,10 @@
         });
         zones.push(response.zone);
         zonesLoaded = true;
+        if (pendingZoneMarker) {
+          endpointsLayer.removeLayer(pendingZoneMarker);
+          pendingZoneMarker = null;
+        }
         renderZoneState();
         byId("zone-form").reset();
         if (map) map.setView([point.lat, point.lon], 16);

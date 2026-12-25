@@ -1,6 +1,6 @@
 # Construction Zone Pedestrian Detour Builder
 
-A responsive pedestrian detour dashboard with a Flask API and SQLite database. The interactive demonstration map opens around New Delhi, India; its sample routes are simulated and avoid active construction zones.
+A responsive pedestrian detour dashboard with a Flask API and SQLite database. The interactive map opens at an India-wide view; pedestrian routes follow mapped paths and are checked against active construction zones.
 
 ## Run on Windows
 
@@ -22,7 +22,7 @@ The app initializes its SQLite database at `Database\detour_builder.sqlite3` and
 
 Open `/signup` to create an account. Signup signs you in automatically; later visits to the dashboard require signing in at `/login`. Passwords are hashed before storage, and zone endpoints require a signed-in session. For a stable session secret across server restarts, configure `FLASK_SECRET_KEY` in your environment before starting Flask. The development server generates a temporary secret if it is omitted. Set `SESSION_COOKIE_SECURE=true` when deploying behind HTTPS.
 
-An internet connection is required for Leaflet and OpenStreetMap map tiles. The included New Delhi demo places work without geocoding; other locations are searched in India using OpenStreetMap's public Nominatim service. Allow location access in the browser to use the current-location button.
+An internet connection is required for Leaflet, OpenStreetMap map tiles, place search, and pedestrian routing. Use "Select points on map" to choose a starting point and destination anywhere in India, or enter a city name or six-digit PIN code in the route fields to see suggestions across India. The construction-zone location field supports the same city/PIN search, and "Pick zone on map" places a zone manually. Location suggestions use Photon; exact place lookup uses OpenStreetMap's public Nominatim service, and route coordinates are sent to the public OpenStreetMap foot router. Active construction zones are used to plan route waypoints, and a route that still crosses a marked active zone is not displayed. Allow location access in the browser to use the current-location button.
 
 Run the API tests from the project folder after installing dependencies:
 
@@ -51,10 +51,10 @@ Railway volumes use plan storage and usage; check Railway's current pricing befo
 
 ## Features
 
-- New Delhi map with sample active and inactive construction zones.
+- India-wide city and PIN-code suggestions, with manual route and construction-zone selection on the map.
 - Login and signup with hashed passwords and protected dashboard/API access.
 - Add, activate, deactivate, and remove zones; changes persist in SQLite.
-- Find simulated walking detours around active restricted areas, with approximate distance and walking time.
+- Find road-aligned pedestrian routes around active restricted areas, with route direction arrows, distance, and approximate walking time.
 - Flask JSON endpoints: `GET /api/health`, `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET/POST /api/zones`, `PATCH /api/zones/<id>`, and `DELETE /api/zones/<id>`.
 - ESP32 monitoring panel is explicitly simulation-only; no real device is connected.
 
