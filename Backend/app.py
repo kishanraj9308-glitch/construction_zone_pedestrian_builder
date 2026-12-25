@@ -21,15 +21,24 @@ SEED_PATH = PROJECT_ROOT / "Database" / "seed.sql"
 DATABASE_PATH = Path(
     os.environ.get(
         "DETOUR_DATABASE_PATH",
-        str(PROJECT_ROOT / "Database" / "detour_builder.sqlite3"),
+        str(
+            Path(os.environ["RAILWAY_VOLUME_MOUNT_PATH"]) / "detour_builder.sqlite3"
+            if os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+            else PROJECT_ROOT / "Database" / "detour_builder.sqlite3"
+        ),
     )
 )
 
 app = Flask(__name__)
 secret_key = os.environ.get("FLASK_SECRET_KEY")
 if not secret_key:
+    if os.environ.get("RAILWAY_ENVIRONMENT_NAME"):
+        raise RuntimeError("Set FLASK_SECRET_KEY in Railway before starting the application.")
     secret_key = secrets.token_hex(32)
     app.logger.warning("FLASK_SECRET_KEY is unset; active sessions will reset when the server restarts.")
+
+if os.environ.get("RAILWAY_ENVIRONMENT_NAME") and not os.environ.get("RAILWAY_VOLUME_MOUNT_PATH"):
+    raise RuntimeError("Attach a Railway volume mounted at /app/data to persist the SQLite database.")
 
 app.config.update(
     SECRET_KEY=secret_key,

@@ -30,6 +30,25 @@ Run the API tests from the project folder after installing dependencies:
 .\.venv\Scripts\python.exe -m unittest discover -s Backend\tests
 ```
 
+## Deploy on Railway
+
+1. Push this repository to GitHub and create a Railway project from the repository.
+2. In the service settings, set the start command to:
+
+   ```text
+   gunicorn --bind 0.0.0.0:$PORT Backend.app:app
+   ```
+
+   Railway installs the production dependencies from the root `requirements.txt`. Set the healthcheck path to `/api/health`.
+3. Before the first deploy, attach a Railway volume to the service with mount path `/app/data`. The app stores its SQLite database in that volume automatically. A Railway deployment without the volume or a secret key intentionally fails to start rather than silently losing data or invalidating sessions.
+4. Add these service variables in Railway:
+
+   - `FLASK_SECRET_KEY`: a private random value; generate one locally with `python -c "import secrets; print(secrets.token_hex(32))"`. Do not commit or share it.
+   - `SESSION_COOKIE_SECURE`: `true`
+5. Keep the service to one replica because SQLite on a Railway volume is not a shared multi-replica database. Generate a public domain in the service's networking settings after the deployment is healthy.
+
+Railway volumes use plan storage and usage; check Railway's current pricing before deploying. The local SQLite file is not uploaded, so the hosted app starts with the demo zones and new user accounts.
+
 ## Features
 
 - New Delhi map with sample active and inactive construction zones.
