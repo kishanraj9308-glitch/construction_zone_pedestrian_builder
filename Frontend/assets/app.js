@@ -1,6 +1,6 @@
 "use strict";
 
-    const INDIA_CENTER = [22.5937, 78.9629];
+    const BHOPAL_CENTER = [23.2599, 77.4126];
     const INDIA_BOUNDS = [[6.5, 68.1], [37.2, 97.5]];
     const WALKING_ROUTER_URL = "https://routing.openstreetmap.de/routed-foot/route/v1/driving";
     const DEMO_PLACES = {
@@ -23,6 +23,7 @@
     let currentLocationMarker;
     let pendingZoneMarker;
     let routeCount = 0;
+    let routeSearch;
     let geocodeQueue = Promise.resolve();
     let lastGeocodeAt = 0;
     let mapSelectionMode = null;
@@ -47,6 +48,7 @@
       try {
         response = await fetch(path, options);
       } catch (error) {
+        if (options?.signal?.aborted) throw error;
         setBackendStatus(false);
         throw new Error("Could not reach the backend. Start the Flask server and try again.");
       }
@@ -54,6 +56,7 @@
       try {
         payload = await response.json();
       } catch (error) {
+        if (options?.signal?.aborted) throw error;
         setBackendStatus(false);
         throw new Error("The backend did not return JSON. Check that the Flask server is running.");
       }
@@ -75,9 +78,9 @@
       byId("user-avatar").textContent = response.user.username.slice(0, 2).toUpperCase();
     }
 
-    async function loadZones() {
-      zonesLoaded = false;
-      const response = await apiRequest("/api/zones");
+    async function loadZones(signal) {
+      const response = await apiRequest("/api/zones", { cache: "no-store", signal });
+      if (signal?.aborted) return;
       if (!Array.isArray(response.zones)) throw new Error("The backend returned invalid construction zone data.");
       zones = response.zones;
       zonesLoaded = true;
@@ -112,7 +115,7 @@
         notify("The map library could not load. Check your internet connection.", "error");
         return;
       }
-      map = L.map("map", { scrollWheelZoom: true }).setView(INDIA_CENTER, 5);
+      map = L.map("map", { scrollWheelZoom: true }).setView(BHOPAL_CENTER, 12);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>'
@@ -122,13 +125,11 @@
       zonesLayer = L.layerGroup().addTo(map);
       routeLayer = L.layerGroup().addTo(map);
       endpointsLayer = L.layerGroup().addTo(map);
-      currentLocationMarker = L.marker(INDIA_CENTER, { icon: createMarkerIcon("current"), title: "Map selection point" })
-        .bindTooltip("Map selection point").addTo(map);
+      currentLocationMarker = L.marker(BHOPAL_CENTER, { icon: createMarkerIcon("current"), title: "Map selection point" });
       renderZoneList();
       updateStatistics();
       window.setTimeout(() => map.invalidateSize(), 120);
       Promise.all([loadZones(), loadCurrentUser()])
-        .then(() => findRoute({ quiet: true }))
         .catch((error) => {
           console.error("Could not initialize the dashboard:", error);
           notify(error.message, "error");
@@ -139,20 +140,22 @@
       if (!zonesLayer) return;
       zonesLayer.clearLayers();
       zones.forEach((zone) => {
+        const active = zone.active && zone.source !== "demo";
         const circle = L.circle([zone.lat, zone.lon], {
           radius: zone.radius,
-          color: zone.active ? "#e45454" : "#8995a5",
-          fillColor: zone.active ? "#e45454" : "#8995a5",
-          fillOpacity: zone.active ? 0.2 : 0.1,
-          opacity: zone.active ? 0.9 : 0.65,
+          color: active ? "#e45454" : "#8995a5",
+          fillColor: active ? "#e45454" : "#8995a5",
+          fillOpacity: active ? 0.2 : 0.1,
+          opacity: active ? 0.9 : 0.65,
           weight: 2,
-          dashArray: zone.active ? null : "5 5"
+          dashArray: active ? null : "5 5"
         });
         const popup = document.createElement("div");
         const title = document.createElement("strong");
         title.textContent = zone.name;
         const detail = document.createElement("div");
-        detail.textContent = `${zone.location} · ${zone.active ? "Active restriction" : "Inactive"}`;
+        const status = zone.source === "demo" ? "Demo zone" : active ? "Active restriction" : "Inactive";
+        detail.textContent = `${zone.location} · ${status}`;
         popup.append(title, detail);
         circle.bindPopup(popup).addTo(zonesLayer);
       });
@@ -178,8 +181,9 @@
         name.className = "zone-name";
         name.textContent = zone.name;
         const status = document.createElement("span");
-        status.className = `status-pill ${zone.active ? "active" : "inactive"}`;
-        status.textContent = zone.active ? "Active" : "Inactive";
+        const isDemo = zone.source === "demo";
+        status.className = `status-pill ${zone.active && !isDemo ? "active" : "inactive"}`;
+        status.textContent = isDemo ? "Demo" : zone.active ? "Active" : "Inactive";
         nameLine.append(name, status);
         const location = document.createElement("div");
         location.className = "zone-location";
@@ -234,7 +238,8 @@
             remove.disabled = false;
           }
         });
-        actions.append(toggle, remove);
+        if (!isDemo) actions.append(toggle);
+        actions.append(remove);
         row.append(detail, actions);
         list.appendChild(row);
       });
@@ -242,12 +247,11 @@
     }
 
     function updateStatistics() {
-      const activeCount = zones.filter((zone) => zone.active).length;
+      const activeCount = zones.filter((zone) => zone.active && zone.source !== "demo").length;
       byId("stat-total").textContent = String(zones.length);
       byId("stat-active").textContent = String(activeCount);
       byId("stat-routes").textContent = String(routeCount);
-      byId("stat-routes-detail").textContent = routeCount === 1 ? "Safe route displayed on map" : "Find a route to get started";
-      byId("warning-count").textContent = activeCount === 0 ? "No active zone warnings" : `${activeCount} active ${activeCount === 1 ? "zone" : "zones"} to avoid`;
+      byId("stat-routes-detail").textContent = routeCount === 1 ? "Walking route displayed on map" : "Find a route to get started";
     }
 
     function renderZoneState() {
@@ -443,26 +447,7 @@
       return Math.hypot(point.x - (first.x + projection * dx), point.y - (first.y + projection * dy));
     }
 
-    function buildSafeRoute(start, end) {
-      const origin = { lat: (start.lat + end.lat) / 2, lon: (start.lon + end.lon) / 2 };
-      const obstacles = zones.filter((zone) => zone.active).map((zone) => ({
-        ...toLocalMeters({ lat: zone.lat, lon: zone.lon }, origin),
-        radius: zone.radius
-      }));
-      const startPoint = toLocalMeters(start, origin);
-      const endPoint = toLocalMeters(end, origin);
-      if (Math.hypot(startPoint.x - endPoint.x, startPoint.y - endPoint.y) < 1) {
-        throw new Error("Choose different starting and destination locations.");
-      }
-      for (const obstacle of obstacles) {
-        if (Math.hypot(startPoint.x - obstacle.x, startPoint.y - obstacle.y) <= obstacle.radius + 4) {
-          throw new Error(`Starting point is inside an active construction zone (${obstacle.radius} m restricted radius). Choose a different starting point.`);
-        }
-        if (Math.hypot(endPoint.x - obstacle.x, endPoint.y - obstacle.y) <= obstacle.radius + 4) {
-          throw new Error(`Destination is inside an active construction zone (${obstacle.radius} m restricted radius). Choose a different destination.`);
-        }
-      }
-
+    function buildSafeRoute(startPoint, endPoint, obstacles) {
       const nodes = [startPoint, endPoint];
       obstacles.forEach((obstacle) => {
         const routeRadius = obstacle.radius + 22;
@@ -500,28 +485,19 @@
           }
         }
       }
-      if (!Number.isFinite(distances[1])) throw new Error("A safe route could not be found around the active zones. Try different locations or update a zone.");
+      if (!Number.isFinite(distances[1])) return [];
       const route = [];
       for (let cursor = 1; cursor !== -1; cursor = previous[cursor]) route.push(nodes[cursor]);
-      route.reverse();
-      return {
-        points: route.map((point) => fromLocalMeters(point, origin)),
-        distance: distances[1]
-      };
+      return route.reverse();
     }
 
-    function simplifySafeRoute(points, origin) {
-      const obstacles = zones.filter((zone) => zone.active).map((zone) => ({
-        ...toLocalMeters({ lat: zone.lat, lon: zone.lon }, origin),
-        radius: zone.radius
-      }));
-      const localPoints = points.map((point) => toLocalMeters(point, origin));
+    function simplifySafeRoute(points, obstacles) {
       const simplified = [points[0]];
       let current = 0;
       while (current < points.length - 1) {
         let next = points.length - 1;
         while (next > current + 1 && obstacles.some((obstacle) =>
-          segmentDistance(obstacle, localPoints[current], localPoints[next]) < obstacle.radius + 3
+          segmentDistance(obstacle, points[current], points[next]) < obstacle.radius + 3
         )) {
           next -= 1;
         }
@@ -531,25 +507,26 @@
       return simplified;
     }
 
-    async function getWalkingRoute(start, end, safeRoute) {
-      const origin = { lat: (start.lat + end.lat) / 2, lon: (start.lon + end.lon) / 2 };
-      const waypoints = simplifySafeRoute(safeRoute.points, origin);
+    async function getWalkingRoute(waypoints, signal) {
       const coordinates = waypoints.map((point) => `${point.lon},${point.lat}`).join(";");
       let response;
       try {
         response = await fetch(`${WALKING_ROUTER_URL}/${coordinates}?overview=full&geometries=geojson&steps=false`, {
-          headers: { "Accept": "application/json" }
+          headers: { "Accept": "application/json" },
+          signal
         });
       } catch (error) {
+        if (signal.aborted) throw error;
         throw new Error("Could not reach the OpenStreetMap walking router. Check your internet connection and try again.");
       }
-      if (!response.ok) throw new Error(`The OpenStreetMap walking router failed (${response.status}).`);
       let result;
       try {
         result = await response.json();
       } catch (error) {
         throw new Error("The OpenStreetMap walking router returned invalid data.");
       }
+      if (result && ["NoRoute", "NoSegment"].includes(result.code)) return null;
+      if (!response.ok) throw new Error(`The OpenStreetMap walking router failed (${response.status}).`);
       const route = result && Array.isArray(result.routes) ? result.routes[0] : null;
       if (!result || result.code !== "Ok" || !route || !route.geometry || !Array.isArray(route.geometry.coordinates)) {
         throw new Error("No walkable road route was found between these locations. Try different points.");
@@ -569,21 +546,67 @@
       return { points, distance: route.distance };
     }
 
-    function ensureRouteAvoidsZones(points, start, end) {
-      const origin = { lat: (start.lat + end.lat) / 2, lon: (start.lon + end.lon) / 2 };
+    function routeConflicts(points, origin, obstacles) {
       const localPoints = points.map((point) => toLocalMeters(point, origin));
-      for (const zone of zones.filter((item) => item.active)) {
-        const obstacle = {
-          ...toLocalMeters({ lat: zone.lat, lon: zone.lon }, origin),
-          radius: zone.radius
-        };
-        const intersects = localPoints.slice(1).some((point, index) =>
-          segmentDistance(obstacle, localPoints[index], point) < obstacle.radius + 3
+      const segments = localPoints.slice(1).map((point, index) => [localPoints[index], point]);
+      const conflicts = [];
+      for (const obstacle of obstacles) {
+        const index = segments.findIndex(([first, second]) =>
+          segmentDistance(obstacle, first, second) < obstacle.radius + 3
         );
-        if (intersects) {
-          throw new Error(`The walking route crosses the active construction zone "${zone.name}". Choose different points or update the zone.`);
+        if (index !== -1) conflicts.push({ obstacle, index, segment: segments[index] });
+      }
+      return conflicts.sort((first, second) => first.index - second.index);
+    }
+
+    async function planWalkingRoute(start, end, signal) {
+      const origin = { lat: (start.lat + end.lat) / 2, lon: (start.lon + end.lon) / 2 };
+      const obstacles = zones.filter((zone) => zone.active && zone.source !== "demo").map((zone) => ({
+        ...toLocalMeters(zone, origin),
+        radius: zone.radius,
+        name: zone.name
+      }));
+      const startPoint = toLocalMeters(start, origin);
+      const endPoint = toLocalMeters(end, origin);
+      if (Math.hypot(startPoint.x - endPoint.x, startPoint.y - endPoint.y) < 1) {
+        throw new Error("Choose different starting and destination locations.");
+      }
+      for (const [point, label] of [[startPoint, "Starting point"], [endPoint, "Destination"]]) {
+        const conflict = obstacles.find((zone) => Math.hypot(point.x - zone.x, point.y - zone.y) <= zone.radius + 4);
+        if (conflict) throw new Error(`${label} is inside "${conflict.name}". Choose a different point.`);
+      }
+
+      const originalRoute = await getWalkingRoute([start, end], signal);
+      if (!originalRoute) throw new Error("No walkable route was found between these points.");
+      const conflicts = routeConflicts(originalRoute.points, origin, obstacles);
+      if (!conflicts.length) return { route: originalRoute, closureNames: [] };
+
+      const closureNames = [...new Set(conflicts.map(({ obstacle }) => obstacle.name))];
+      const plannedPath = buildSafeRoute(startPoint, endPoint, obstacles);
+      const candidates = [];
+      if (plannedPath.length > 2) {
+        candidates.push(simplifySafeRoute(plannedPath, obstacles).map((point) => fromLocalMeters(point, origin)));
+      }
+
+      // The street route can hit a zone even when the straight line is clear.
+      const { obstacle, segment: [first, second] } = conflicts[0];
+      const angle = Math.atan2(second.y - first.y, second.x - first.x);
+      for (const side of [-1, 1]) {
+        const offset = side * (obstacle.radius + 22);
+        const waypoint = {
+          x: obstacle.x - Math.sin(angle) * offset,
+          y: obstacle.y + Math.cos(angle) * offset
+        };
+        candidates.push([start, fromLocalMeters(waypoint, origin), end]);
+      }
+
+      for (const waypoints of candidates) {
+        const detour = await getWalkingRoute(waypoints, signal);
+        if (detour && !routeConflicts(detour.points, origin, obstacles).length) {
+          return { route: detour, closureNames };
         }
       }
+      throw new Error(`No detour found around ${closureNames.join(", ")}. Try different points.`);
     }
 
     function addRouteDirectionArrows(points) {
@@ -618,9 +641,11 @@
     }
 
     function clearRoute() {
+      if (routeSearch) routeSearch.abort();
       if (routeLayer) routeLayer.clearLayers();
       if (endpointsLayer) endpointsLayer.clearLayers();
-      if (routeResultVisible()) byId("route-result").classList.remove("visible");
+      byId("route-result").classList.remove("visible");
+      byId("route-check-status").textContent = "Find a route to check for known closures.";
       routeCount = 0;
       updateStatistics();
     }
@@ -685,7 +710,7 @@
 
       if (!byId("start-input").value.trim()) {
         byId("start-input").value = coordinates;
-        currentLocationMarker.setLatLng([lat, lon]).bindTooltip("Selected start point");
+        currentLocationMarker.setLatLng([lat, lon]).bindTooltip("Selected start point").addTo(map);
         updateMapSelectionButton();
         notify("Starting point selected. Now click the destination.");
       } else if (!byId("end-input").value.trim()) {
@@ -697,13 +722,9 @@
       }
     }
 
-    function routeResultVisible() {
-      return byId("route-result").classList.contains("visible");
-    }
-
     function setCurrentLocation(point, label) {
       if (!map) return;
-      currentLocationMarker.setLatLng([point.lat, point.lon]).bindTooltip(label);
+      currentLocationMarker.setLatLng([point.lat, point.lon]).bindTooltip(label).addTo(map);
       map.setView([point.lat, point.lon], Math.max(map.getZoom(), 15));
     }
 
@@ -711,32 +732,33 @@
       return meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${Math.round(meters)} m`;
     }
 
-    async function findRoute(options) {
-      const settings = options || {};
+    async function findRoute() {
+      if (routeSearch) return;
       if (!map) {
-        if (!settings.quiet) notify("The map is unavailable. Reload when you have an internet connection.", "error");
+        notify("The map is unavailable. Reload when you have an internet connection.", "error");
         return;
       }
       if (!zonesLoaded) {
-        if (!settings.quiet) notify("Construction zones have not loaded from the backend. Check the connection before planning.", "error");
+        notify("Construction zones have not loaded from the backend. Check the connection before planning.", "error");
         return;
       }
+      clearRoute();
+      routeSearch = new AbortController();
+      const { signal } = routeSearch;
       const button = byId("find-route-button");
       const originalContent = button.innerHTML;
-      if (!settings.quiet) {
-        button.disabled = true;
-        button.innerHTML = '<span class="route-spinner" aria-hidden="true"></span>Finding route…';
-      }
+      button.disabled = true;
+      button.innerHTML = '<span class="route-spinner" aria-hidden="true"></span>Finding route…';
+      byId("route-check-status").textContent = "Checking the route for closures…";
       try {
         const [start, end] = await Promise.all([
           resolvePlace(byId("start-input").value),
-          resolvePlace(byId("end-input").value)
+          resolvePlace(byId("end-input").value),
+          loadZones(signal)
         ]);
-        const safeRoute = buildSafeRoute(start, end);
-        const route = await getWalkingRoute(start, end, safeRoute);
-        ensureRouteAvoidsZones(route.points, start, end);
-        routeLayer.clearLayers();
-        endpointsLayer.clearLayers();
+        if (signal.aborted) return;
+        const { route, closureNames } = await planWalkingRoute(start, end, signal);
+        if (signal.aborted) return;
         const latLngs = route.points.map((point) => [point.lat, point.lon]);
         L.polyline(latLngs, { color: "#168b66", weight: 7, opacity: 0.18, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
         L.polyline(latLngs, { color: "#1ba77a", weight: 4, opacity: 0.98, lineCap: "round", lineJoin: "round" }).addTo(routeLayer);
@@ -746,6 +768,10 @@
           .bindTooltip(`Destination · ${end.name}`).addTo(endpointsLayer);
         setCurrentLocation(start, `Current location · ${start.name}`);
         const walkingMinutes = Math.max(1, Math.round(route.distance / 80));
+        byId("route-result-title").textContent = closureNames.length ? "Detour found" : "Walking route found";
+        byId("route-check-status").textContent = closureNames.length
+          ? `Detour around ${closureNames.join(", ")}.`
+          : "No known closures on this route.";
         byId("route-distance").textContent = formatDistance(route.distance);
         byId("route-time").textContent = `${walkingMinutes} min`;
         byId("route-result").classList.add("visible");
@@ -753,16 +779,15 @@
         updateStatistics();
         map.fitBounds(L.latLngBounds(latLngs).pad(0.2), { maxZoom: 17, animate: false });
         addRouteDirectionArrows(route.points);
-        if (!settings.quiet) notify("A pedestrian route following mapped paths is displayed.");
       } catch (error) {
+        if (signal.aborted) return;
         clearRoute();
         console.error("Could not find a safe route:", error);
-        notify(error instanceof Error ? error.message : "Could not find a safe route. Please try again.", "error");
+        byId("route-check-status").textContent = error instanceof Error ? error.message : "Could not find a route. Please try again.";
       } finally {
-        if (!settings.quiet) {
-          button.disabled = false;
-          button.innerHTML = originalContent;
-        }
+        routeSearch = null;
+        button.disabled = false;
+        button.innerHTML = originalContent;
       }
     }
 
@@ -776,6 +801,7 @@
       [byId("end-input"), "place-search-hint"],
       [byId("zone-location"), "zone-place-search-hint"]
     ].forEach(([input, hintId]) => attachPlaceSuggestions(input, hintId));
+    [byId("start-input"), byId("end-input")].forEach((input) => input.addEventListener("input", clearRoute));
 
     byId("clear-route-button").addEventListener("click", () => {
       clearRoute();
@@ -810,6 +836,7 @@
       }
       navigator.geolocation.getCurrentPosition((position) => {
         const point = { lat: position.coords.latitude, lon: position.coords.longitude };
+        clearRoute();
         byId("start-input").value = `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`;
         setCurrentLocation(point, "Your current location");
         notify("Current location added as your starting point.");

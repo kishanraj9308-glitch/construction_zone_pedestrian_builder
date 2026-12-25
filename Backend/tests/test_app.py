@@ -67,6 +67,7 @@ class ConstructionZoneApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json["zones"]), 3)
         self.assertTrue(all(zone["location"].endswith("New Delhi") for zone in response.json["zones"]))
+        self.assertEqual({zone["source"] for zone in response.json["zones"]}, {"demo"})
 
     def test_deleted_demo_zone_is_not_reseeded(self):
         with backend.database_connection() as connection:
@@ -92,6 +93,7 @@ class ConstructionZoneApiTests(unittest.TestCase):
         self.assertEqual(created.status_code, 201)
         zone_id = created.json["zone"]["id"]
         self.assertEqual(created.json["zone"]["location"], "India Gate, New Delhi")
+        self.assertEqual(created.json["zone"]["source"], "manual")
 
         updated = self.client.patch(f"/api/zones/{zone_id}", json={"active": False})
         self.assertEqual(updated.status_code, 200)

@@ -147,6 +147,7 @@ def serialize_zone(row):
         "lon": row["lon"],
         "active": bool(row["active"]),
         "radius": row["radius"],
+        "source": "demo" if row["id"].startswith("india-demo-") else "manual",
         "created_at": row["created_at"],
     }
 

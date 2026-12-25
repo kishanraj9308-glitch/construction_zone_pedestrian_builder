@@ -58,55 +58,55 @@
 
         <section class="stats-grid" aria-label="Project statistics">
           <article class="stat-card"><div class="stat-top"><span class="stat-label">Total construction zones</span><span class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg></span></div><div class="stat-value" id="stat-total">0</div><div class="stat-detail">Tracked across India</div></article>
-          <article class="stat-card"><div class="stat-top"><span class="stat-label">Active restricted areas</span><span class="stat-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></span></div><div class="stat-value" id="stat-active">0</div><div class="stat-detail">Excluded from safe routes</div></article>
-          <article class="stat-card"><div class="stat-top"><span class="stat-label">Available safe routes</span><span class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19c5 0 2-8 7-8"/></svg></span></div><div class="stat-value" id="stat-routes">0</div><div class="stat-detail" id="stat-routes-detail">Find a route to get started</div></article>
+          <article class="stat-card"><div class="stat-top"><span class="stat-label">Active restricted areas</span><span class="stat-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></span></div><div class="stat-value" id="stat-active">0</div><div class="stat-detail">Used for route checks</div></article>
+          <article class="stat-card"><div class="stat-top"><span class="stat-label">Walking routes</span><span class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19c5 0 2-8 7-8"/></svg></span></div><div class="stat-value" id="stat-routes">0</div><div class="stat-detail" id="stat-routes-detail">Find a route to get started</div></article>
           <article class="stat-card"><div class="stat-top"><span class="stat-label">Hardware connection</span><span class="stat-icon navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m14 0h4M1 15h4m14 0h4"/></svg></span></div><div class="stat-value" style="font-size:19px">Simulation</div><div class="stat-detail">No ESP32 hardware connected</div></article>
         </section>
 
         <section class="workspace-grid" aria-label="Map and route planner">
           <article class="card map-card" id="live-map">
             <div class="card-header">
-              <div><h2 class="card-title">Live pedestrian map</h2><div class="card-subtitle">Select locations anywhere in India · OpenStreetMap</div></div>
+              <div><h2 class="card-title">Live pedestrian map</h2><div class="card-subtitle">Bhopal pilot · Walking routes across India</div></div>
               <span class="map-status"><span class="live-dot"></span> Map ready</span>
             </div>
             <div class="map-frame">
               <div id="map" role="application" aria-label="Interactive map showing pedestrian routes and construction zones"></div>
               <div class="map-legend" aria-label="Map legend">
                 <span class="legend-item"><span class="legend-dot zone"></span>Construction</span>
-                <span class="legend-item"><span class="legend-dot route"></span>Safe route</span>
+                <span class="legend-item"><span class="legend-dot route"></span>Walking route</span>
                 <span class="legend-item"><span class="legend-dot location"></span>Start</span>
               </div>
             </div>
             <div class="map-selection-status" id="map-selection-status" role="status" aria-live="polite">Zoom or pan, then select locations directly on the map.</div>
-            <div class="map-footer"><span><strong id="map-zone-count">0</strong> zones shown</span><span>© OpenStreetMap contributors</span></div>
+            <div class="map-footer"><span><strong id="map-zone-count">0</strong> zones saved</span><span>© OpenStreetMap contributors</span></div>
           </article>
 
           <article class="card planner-card" id="route-finder">
             <div class="card-header"><div><h2 class="card-title">Find a safe detour</h2><div class="card-subtitle">Plan around active construction</div></div></div>
-            <div class="planner-banner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg><span>Walking routes follow OpenStreetMap paths and are checked against marked active construction zones.</span></div>
+            <div class="planner-banner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg><span>Routes follow OpenStreetMap paths and check manually recorded closures.</span></div>
             <form id="route-form">
               <div class="form-fields">
-                <label><span class="field-label">Starting point</span><span class="input-wrap"><input id="start-input" name="start" list="start-place-suggestions" autocomplete="off" value="Connaught Place" placeholder="City, PIN code or place" required><button class="locate-button" type="button" id="locate-button" aria-label="Use my current location" title="Use my current location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></span></label>
-                <label><span class="field-label">Destination</span><span class="input-wrap"><input id="end-input" name="destination" list="end-place-suggestions" autocomplete="off" value="India Gate" placeholder="City, PIN code or place" required><span class="field-pin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span></span></label>
+                <label><span class="field-label">Starting point</span><span class="input-wrap"><input id="start-input" name="start" list="start-place-suggestions" autocomplete="off" placeholder="City, PIN code or place" required><button class="locate-button" type="button" id="locate-button" aria-label="Use my current location" title="Use my current location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></span></label>
+                <label><span class="field-label">Destination</span><span class="input-wrap"><input id="end-input" name="destination" list="end-place-suggestions" autocomplete="off" placeholder="City, PIN code or place" required><span class="field-pin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span></span></label>
               </div>
               <div class="place-search-hint" id="place-search-hint" role="status" aria-live="polite">Type an Indian city or six-digit PIN code to see matching locations.</div>
               <datalist id="start-place-suggestions"></datalist>
               <datalist id="end-place-suggestions"></datalist>
               <datalist id="zone-place-suggestions"></datalist>
               <div class="planner-actions">
-                <button class="button button-primary" type="submit" id="find-route-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19c5 0 2-8 7-8"/></svg>Find safe route</button>
+                <button class="button button-primary" type="submit" id="find-route-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19c5 0 2-8 7-8"/></svg>Find walking route</button>
                 <button class="button button-secondary" type="button" id="clear-route-button">Clear</button>
                 <button class="button button-secondary" type="button" id="select-on-map-button">Select points on map</button>
               </div>
             </form>
             <div class="route-result" id="route-result" aria-live="polite">
-              <div class="route-result-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg><span>Safe detour found</span></div>
+              <div class="route-result-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg><span id="route-result-title">Walking route found</span></div>
               <div class="route-metrics"><div><div class="route-metric-label">DISTANCE</div><div class="route-metric-value" id="route-distance">—</div></div><div><div class="route-metric-label">WALKING TIME</div><div class="route-metric-value" id="route-time">—</div></div></div>
-              <div class="route-disclaimer">Approximate walking estimate · active work zones checked</div>
+              <div class="route-disclaimer">Approximate walking estimate</div>
             </div>
             <div class="section-divider"></div>
             <h3 class="safety-heading">Pedestrian safety</h3>
-            <div class="safety-row"><span class="safety-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg></span><div class="safety-copy"><strong id="warning-count">No active zone warnings</strong>Keep clear of barricades and posted work areas.</div></div>
+            <div class="safety-row"><span class="safety-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg></span><div class="safety-copy"><strong id="route-check-status" role="status">Find a route to check for known closures.</strong>Keep clear of barricades and posted work areas.</div></div>
             <div class="safety-row"><span class="safety-symbol safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg></span><div class="safety-copy"><strong>Stay on marked walkways</strong>Use the green route and follow local signs.</div></div>
           </article>
         </section>
