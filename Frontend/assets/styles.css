@@ -57,6 +57,7 @@
       width: 42px;
     }
     .brand-mark svg { height: 23px; width: 23px; }
+    .brand-copy { display: flex; flex-direction: column; }
     .brand-name { color: #fff; font-size: 14px; font-weight: 750; letter-spacing: -.25px; line-height: 1.25; }
     .brand-caption { color: #8594ac; font-size: 10px; letter-spacing: .11em; margin-top: 4px; text-transform: uppercase; }
     .nav-label { color: #75849d; font-size: 10px; font-weight: 700; letter-spacing: .12em; margin: 39px 10px 11px; text-transform: uppercase; }
@@ -217,7 +218,7 @@
     .planner-banner svg { color: var(--blue); flex: 0 0 14px; height: 14px; margin-top: 1px; }
     .form-fields { display: grid; gap: 13px; padding: 0 17px; }
     .field-label { color: #5d6b7f; display: block; font-size: 10px; font-weight: 650; margin-bottom: 6px; }
-    .input-wrap { position: relative; }
+    .input-wrap { display: block; position: relative; }
     .input-wrap input, .field-control {
       background: #fff;
       border: 1px solid #e0e6ee;
