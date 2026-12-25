@@ -51,13 +51,13 @@
           <div>
             <div class="eyebrow">Smarter routes. Safer walks.</div>
             <h1 id="page-title">Construction Zone Pedestrian Detour Builder</h1>
-            <p>An intelligent pedestrian navigation system that identifies construction zones and helps people find safer alternative walking routes.</p>
+            <p>Plan walking routes around recorded construction closures.</p>
           </div>
           <div class="heading-date">COVERAGE &nbsp;·&nbsp; INDIA</div>
         </section>
 
         <section class="stats-grid" aria-label="Project statistics">
-          <article class="stat-card"><div class="stat-top"><span class="stat-label">Total construction zones</span><span class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg></span></div><div class="stat-value" id="stat-total">0</div><div class="stat-detail">Tracked across India</div></article>
+          <article class="stat-card"><div class="stat-top"><span class="stat-label">Total construction zones</span><span class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg></span></div><div class="stat-value" id="stat-total">0</div><div class="stat-detail">Manual and demo zones</div></article>
           <article class="stat-card"><div class="stat-top"><span class="stat-label">Active restricted areas</span><span class="stat-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></span></div><div class="stat-value" id="stat-active">0</div><div class="stat-detail">Used for route checks</div></article>
           <article class="stat-card"><div class="stat-top"><span class="stat-label">Walking routes</span><span class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19c5 0 2-8 7-8"/></svg></span></div><div class="stat-value" id="stat-routes">0</div><div class="stat-detail" id="stat-routes-detail">Find a route to get started</div></article>
           <article class="stat-card"><div class="stat-top"><span class="stat-label">Hardware connection</span><span class="stat-icon navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m14 0h4M1 15h4m14 0h4"/></svg></span></div><div class="stat-value" style="font-size:19px">Simulation</div><div class="stat-detail">No ESP32 hardware connected</div></article>
@@ -86,8 +86,8 @@
             <div class="planner-banner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg><span>Routes follow OpenStreetMap paths and check manually recorded closures.</span></div>
             <form id="route-form">
               <div class="form-fields">
-                <label><span class="field-label">Starting point</span><span class="input-wrap"><input id="start-input" name="start" list="start-place-suggestions" autocomplete="off" placeholder="City, PIN code or place" required><button class="locate-button" type="button" id="locate-button" aria-label="Use my current location" title="Use my current location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></span></label>
-                <label><span class="field-label">Destination</span><span class="input-wrap"><input id="end-input" name="destination" list="end-place-suggestions" autocomplete="off" placeholder="City, PIN code or place" required><span class="field-pin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span></span></label>
+                <label><span class="field-label">Starting point</span><span class="input-wrap"><input id="start-input" name="start" list="start-place-suggestions" autocomplete="off" placeholder="e.g. Bharat Bhavan" required><button class="locate-button" type="button" id="locate-button" aria-label="Use my current location" title="Use my current location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></span></label>
+                <label><span class="field-label">Destination</span><span class="input-wrap"><input id="end-input" name="destination" list="end-place-suggestions" autocomplete="off" placeholder="e.g. Bhopal Junction" required><span class="field-pin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span></span></label>
               </div>
               <div class="place-search-hint" id="place-search-hint" role="status" aria-live="polite">Type an Indian city or six-digit PIN code to see matching locations.</div>
               <datalist id="start-place-suggestions"></datalist>
@@ -113,7 +113,7 @@
 
         <section class="lower-grid" aria-label="Zone and hardware management">
           <article class="card section-card" id="construction-zones">
-            <div class="card-header"><div><h2 class="card-title">Construction zones</h2><div class="card-subtitle">Manage restricted areas on the map</div></div><span class="zone-count" id="zone-count-badge">0 zones</span></div>
+            <div class="card-header"><div><h2 class="card-title">Construction zones</h2><div class="card-subtitle">Manage manually recorded closures and Bhopal sample zones</div></div><span class="zone-count" id="zone-count-badge">0 zones</span></div>
             <div class="zone-list" id="zone-list" aria-live="polite"></div>
             <form class="zone-form" id="zone-form">
               <div class="zone-form-title">Add a construction zone</div>

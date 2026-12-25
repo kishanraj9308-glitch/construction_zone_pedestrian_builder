@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import re
@@ -20,7 +21,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = PROJECT_ROOT / "Frontend"
 SCHEMA_PATH = PROJECT_ROOT / "Database" / "schema.sql"
-SEED_PATH = PROJECT_ROOT / "Database" / "seed.sql"
+SEED_PATH = PROJECT_ROOT / "Database" / "seed.json"
 DATABASE_PATH = Path(
     os.environ.get(
         "DETOUR_DATABASE_PATH",
@@ -123,18 +124,43 @@ def database_connection():
 
 def initialize_database():
     schema = SCHEMA_PATH.read_text(encoding="utf-8")
-    seed_data = SEED_PATH.read_text(encoding="utf-8")
+    demo_zones = json.loads(SEED_PATH.read_text(encoding="utf-8"))
     with database_connection() as connection:
         connection.executescript(schema)
         seeded = connection.execute(
-            "SELECT 1 FROM app_metadata WHERE `key` = ?",
+            "SELECT value FROM app_metadata WHERE `key` = ?",
             ("demo_zones_seeded",),
         ).fetchone()
+        if seeded is not None and seeded["value"] != "true":
+            return
+
+        for zone in demo_zones:
+            fields = (zone["name"], zone["location"], zone["lat"], zone["lon"], zone["id"])
+            if seeded is None:
+                connection.execute(
+                    """
+                    INSERT OR IGNORE INTO construction_zones
+                        (name, location, lat, lon, id, active, radius)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (*fields, zone["active"], zone["radius"]),
+                )
+            else:
+                # Move existing sample rows without restoring any samples a user removed.
+                connection.execute(
+                    "UPDATE construction_zones SET name = ?, location = ?, lat = ?, lon = ? WHERE id = ?",
+                    fields,
+                )
+
         if seeded is None:
-            connection.executescript(seed_data)
             connection.execute(
                 "INSERT OR IGNORE INTO app_metadata (`key`, value) VALUES (?, ?)",
-                ("demo_zones_seeded", "true"),
+                ("demo_zones_seeded", "bhopal"),
+            )
+        else:
+            connection.execute(
+                "UPDATE app_metadata SET value = ? WHERE `key` = ?",
+                ("bhopal", "demo_zones_seeded"),
             )
 
 
