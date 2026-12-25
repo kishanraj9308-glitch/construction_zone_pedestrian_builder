@@ -8,8 +8,11 @@ from contextlib import contextmanager
 from datetime import timedelta
 from functools import wraps
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
+import pymysql
 from flask import Flask, jsonify, redirect, request, send_from_directory, session, url_for
+from pymysql.constants import CLIENT
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -29,6 +32,11 @@ DATABASE_PATH = Path(
     )
 )
 
+MYSQL_URL = os.environ.get("MYSQL_URL")
+if MYSQL_URL:
+    SCHEMA_PATH = PROJECT_ROOT / "Database" / "schema_mysql.sql"
+INTEGRITY_ERRORS = (sqlite3.IntegrityError, pymysql.IntegrityError)
+
 app = Flask(__name__)
 secret_key = os.environ.get("FLASK_SECRET_KEY")
 if not secret_key:
@@ -37,8 +45,12 @@ if not secret_key:
     secret_key = secrets.token_hex(32)
     app.logger.warning("FLASK_SECRET_KEY is unset; active sessions will reset when the server restarts.")
 
-if os.environ.get("RAILWAY_ENVIRONMENT_NAME") and not os.environ.get("RAILWAY_VOLUME_MOUNT_PATH"):
-    raise RuntimeError("Attach a Railway volume mounted at /app/data to persist the SQLite database.")
+if (
+    os.environ.get("RAILWAY_ENVIRONMENT_NAME")
+    and not MYSQL_URL
+    and not os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+):
+    raise RuntimeError("Set MYSQL_URL, or attach a Railway volume to persist the SQLite database.")
 
 app.config.update(
     SECRET_KEY=secret_key,
@@ -50,11 +62,55 @@ app.config.update(
 )
 
 
+class MySQLConnection:
+    """Gives PyMySQL the parts of the sqlite3 connection interface used here."""
+
+    def __init__(self, url):
+        parts = urlsplit(url)
+        self.raw = pymysql.connect(
+            host=parts.hostname,
+            port=parts.port or 3306,
+            user=unquote(parts.username or ""),
+            password=unquote(parts.password or ""),
+            database=parts.path.lstrip("/"),
+            charset="utf8mb4",
+            cursorclass=pymysql.cursors.DictCursor,
+            connect_timeout=10,
+            # Count matched rows, not changed rows, as SQLite does.
+            client_flag=CLIENT.FOUND_ROWS,
+        )
+
+    def execute(self, query, parameters=None):
+        cursor = self.raw.cursor()
+        query = query.replace("INSERT OR IGNORE", "INSERT IGNORE")
+        if parameters is not None:
+            query = query.replace("?", "%s")
+        cursor.execute(query, parameters)
+        return cursor
+
+    def executescript(self, script):
+        for statement in script.split(";"):
+            if statement.strip():
+                self.execute(statement)
+
+    def commit(self):
+        self.raw.commit()
+
+    def rollback(self):
+        self.raw.rollback()
+
+    def close(self):
+        self.raw.close()
+
+
 @contextmanager
 def database_connection():
-    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DATABASE_PATH, timeout=10)
-    connection.row_factory = sqlite3.Row
+    if MYSQL_URL:
+        connection = MySQLConnection(MYSQL_URL)
+    else:
+        DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(DATABASE_PATH, timeout=10)
+        connection.row_factory = sqlite3.Row
     try:
         yield connection
         connection.commit()
@@ -71,13 +127,13 @@ def initialize_database():
     with database_connection() as connection:
         connection.executescript(schema)
         seeded = connection.execute(
-            "SELECT 1 FROM app_metadata WHERE key = ?",
+            "SELECT 1 FROM app_metadata WHERE `key` = ?",
             ("demo_zones_seeded",),
         ).fetchone()
         if seeded is None:
             connection.executescript(seed_data)
             connection.execute(
-                "INSERT OR IGNORE INTO app_metadata (key, value) VALUES (?, ?)",
+                "INSERT OR IGNORE INTO app_metadata (`key`, value) VALUES (?, ?)",
                 ("demo_zones_seeded", "true"),
             )
 
@@ -122,6 +178,7 @@ def handle_http_error(error):
 
 
 @app.errorhandler(sqlite3.Error)
+@app.errorhandler(pymysql.MySQLError)
 def handle_database_error(error):
     app.logger.exception("Database operation failed")
     return jsonify({"error": "The database operation failed. Please try again."}), 500
@@ -157,7 +214,7 @@ def frontend_asset(filename):
 def health():
     with database_connection() as connection:
         connection.execute("SELECT 1").fetchone()
-    return jsonify({"status": "ok", "database": "sqlite"})
+    return jsonify({"status": "ok", "database": "mysql" if MYSQL_URL else "sqlite"})
 
 
 @app.post("/api/auth/signup")
@@ -190,7 +247,7 @@ def signup():
                 (username, email, password_hash),
             )
             user_id = cursor.lastrowid
-    except sqlite3.IntegrityError:
+    except INTEGRITY_ERRORS:
         return jsonify({"error": "An account with that username or email already exists."}), 409
 
     session.clear()
@@ -218,7 +275,7 @@ def login():
             """
             SELECT id, username, email, password_hash
             FROM users
-            WHERE username = ? COLLATE NOCASE OR email = ?
+            WHERE username = ? OR email = ?
             """,
             (identifier, identifier.lower()),
         ).fetchone()

@@ -1,2 +1,3 @@
--r Backend/requirements.txt
 gunicorn>=23,<24
+Flask>=3.0,<4.0
+PyMySQL[rsa]>=1.1,<2
