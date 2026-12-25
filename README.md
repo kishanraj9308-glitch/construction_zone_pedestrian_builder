@@ -1,6 +1,6 @@
 # Construction Zone Pedestrian Detour Builder
 
-A responsive pedestrian detour dashboard with a Flask API and SQLite database. The interactive demonstration map opens around New Delhi, India; its sample routes are simulated and avoid active construction zones.
+A responsive pedestrian detour dashboard with a Flask API backed by MySQL (or SQLite locally). The interactive demonstration map opens around New Delhi, India; its sample routes are simulated and avoid active construction zones.
 
 ## Run on Windows
 
@@ -40,20 +40,21 @@ Run the API tests from the project folder after installing dependencies:
    ```
 
    Railway installs the production dependencies from the root `requirements.txt`. Set the healthcheck path to `/api/health`.
-3. Before the first deploy, attach a Railway volume to the service with mount path `/app/data`. The app stores its SQLite database in that volume automatically. A Railway deployment without the volume or a secret key intentionally fails to start rather than silently losing data or invalidating sessions.
+3. Before the first deploy, add a MySQL database to the project. A Railway deployment without `MYSQL_URL` (or a mounted volume for SQLite) or without a secret key intentionally fails to start.
 4. Add these service variables in Railway:
 
    - `FLASK_SECRET_KEY`: a private random value; generate one locally with `python -c "import secrets; print(secrets.token_hex(32))"`. Do not commit or share it.
    - `SESSION_COOKIE_SECURE`: `true`
-5. Keep the service to one replica because SQLite on a Railway volume is not a shared multi-replica database. Generate a public domain in the service's networking settings after the deployment is healthy.
+   - `MYSQL_URL`: `${{MySQL.MYSQL_URL}}`
+5. Generate a public domain in the service's networking settings after the deployment is healthy.
 
-Railway volumes use plan storage and usage; check Railway's current pricing before deploying. The local SQLite file is not uploaded, so the hosted app starts with the demo zones and new user accounts.
+When `MYSQL_URL` is set the app stores its data in MySQL, otherwise in a local SQLite file. Existing SQLite data is not copied, so a new MySQL database starts with the demo zones and no accounts.
 
 ## Features
 
 - New Delhi map with sample active and inactive construction zones.
 - Login and signup with hashed passwords and protected dashboard/API access.
-- Add, activate, deactivate, and remove zones; changes persist in SQLite.
+- Add, activate, deactivate, and remove zones; changes persist in the database.
 - Find simulated walking detours around active restricted areas, with approximate distance and walking time.
 - Flask JSON endpoints: `GET /api/health`, `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET/POST /api/zones`, `PATCH /api/zones/<id>`, and `DELETE /api/zones/<id>`.
 - ESP32 monitoring panel is explicitly simulation-only; no real device is connected.

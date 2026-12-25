@@ -24,7 +24,7 @@ class ConstructionZoneApiTests(unittest.TestCase):
         with backend.database_connection() as connection:
             connection.execute("DELETE FROM construction_zones")
             connection.execute("DELETE FROM users")
-            connection.execute("DELETE FROM app_metadata WHERE key = 'demo_zones_seeded'")
+            connection.execute("DELETE FROM app_metadata WHERE `key` = 'demo_zones_seeded'")
         backend.initialize_database()
         self.client = backend.app.test_client()
 
