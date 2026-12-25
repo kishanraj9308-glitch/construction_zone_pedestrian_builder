@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101d35">
+  <meta name="description" content="Plan safer pedestrian journeys around construction with the Construction Zone Pedestrian Detour Builder.">
+  <title>Construction Zone Pedestrian Detour Builder</title>
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://tile.openstreetmap.org">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="#home" aria-label="Detour Builder home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5l8-2 8 2v14l-8 2-8-2Z"/><path d="m4 5 8 2 8-2M12 7v14"/><path d="m8 14 2 2 5-5"/></svg>
+        </span>
+        <span class="brand-copy"><span class="brand-name">Detour Builder</span><span class="brand-caption">Pedestrian safety</span></span>
+      </a>
+      <div class="nav-label">Workspace</div>
+      <nav class="nav-list" aria-label="Sections">
+        <a class="nav-link active" href="#home" aria-label="Home dashboard" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg></span><span class="nav-text">Home dashboard</span></a>
+        <a class="nav-link" href="#live-map" aria-label="Live map"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15m6-12v15"/></svg></span><span class="nav-text">Live map</span></a>
+        <a class="nav-link" href="#construction-zones" aria-label="Construction zones"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg></span><span class="nav-text">Construction zones</span></a>
+        <a class="nav-link" href="#route-finder" aria-label="Find safe detour"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19c5 0 2-8 7-8m-7 0c-2 0-3-2-3-4"/></svg></span><span class="nav-text">Find safe detour</span></a>
+        <a class="nav-link" href="#hardware" aria-label="Hardware monitoring"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m14 0h4M1 15h4m14 0h4"/></svg></span><span class="nav-text">Hardware monitoring</span></a>
+        <a class="nav-link" href="#about" aria-label="About project"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></span><span class="nav-text">About project</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-note"><strong>Built for safer streets</strong>Helping pedestrians move confidently around active work zones.</div>
+        <div class="sidebar-footer">Prototype dashboard · v1.0</div>
+      </div>
+    </aside>
+
+    <main class="main" id="home">
+      <header class="topbar">
+        <div class="breadcrumb">Workspace <span aria-hidden="true">/</span> <strong>Overview</strong></div>
+        <div class="topbar-right">
+          <span class="live-pill"><span class="live-dot"></span> Connecting to backend</span>
+          <span class="account-name" id="user-name">Account</span>
+          <button class="button button-secondary button-signout" type="button" id="logout-button">Sign out</button>
+          <span class="avatar" id="user-avatar" aria-label="Signed-in user">U</span>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="page-heading" aria-labelledby="page-title">
+          <div>
+            <div class="eyebrow">Smarter routes. Safer walks.</div>
+            <h1 id="page-title">Construction Zone Pedestrian Detour Builder</h1>
+            <p>An intelligent pedestrian navigation system that identifies construction zones and helps people find safer alternative walking routes.</p>
+          </div>
+          <div class="heading-date">DEMO AREA &nbsp;·&nbsp; NEW DELHI, INDIA</div>
+        </section>
+
+        <section class="stats-grid" aria-label="Project statistics">
+          <article class="stat-card"><div class="stat-top"><span class="stat-label">Total construction zones</span><span class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg></span></div><div class="stat-value" id="stat-total">0</div><div class="stat-detail">Tracked in this demo area</div></article>
+          <article class="stat-card"><div class="stat-top"><span class="stat-label">Active restricted areas</span><span class="stat-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></span></div><div class="stat-value" id="stat-active">0</div><div class="stat-detail">Excluded from safe routes</div></article>
+          <article class="stat-card"><div class="stat-top"><span class="stat-label">Available safe routes</span><span class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19c5 0 2-8 7-8"/></svg></span></div><div class="stat-value" id="stat-routes">0</div><div class="stat-detail" id="stat-routes-detail">Find a route to get started</div></article>
+          <article class="stat-card"><div class="stat-top"><span class="stat-label">Hardware connection</span><span class="stat-icon navy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m14 0h4M1 15h4m14 0h4"/></svg></span></div><div class="stat-value" style="font-size:19px">Simulation</div><div class="stat-detail">No ESP32 hardware connected</div></article>
+        </section>
+
+        <section class="workspace-grid" aria-label="Map and route planner">
+          <article class="card map-card" id="live-map">
+            <div class="card-header">
+              <div><h2 class="card-title">Live pedestrian map</h2><div class="card-subtitle">New Delhi, India · OpenStreetMap</div></div>
+              <span class="map-status"><span class="live-dot"></span> Map ready</span>
+            </div>
+            <div class="map-frame">
+              <div id="map" role="application" aria-label="Interactive map showing pedestrian routes and construction zones"></div>
+              <div class="map-legend" aria-label="Map legend">
+                <span class="legend-item"><span class="legend-dot zone"></span>Construction</span>
+                <span class="legend-item"><span class="legend-dot route"></span>Safe route</span>
+                <span class="legend-item"><span class="legend-dot location"></span>Start</span>
+              </div>
+            </div>
+            <div class="map-footer"><span><strong id="map-zone-count">0</strong> zones shown</span><span>© OpenStreetMap contributors</span></div>
+          </article>
+
+          <article class="card planner-card" id="route-finder">
+            <div class="card-header"><div><h2 class="card-title">Find a safe detour</h2><div class="card-subtitle">Plan around active construction</div></div></div>
+            <div class="planner-banner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg><span>Demo routing uses a local detour algorithm. Routes are simulated, not turn-by-turn directions.</span></div>
+            <form id="route-form">
+              <div class="form-fields">
+                <label><span class="field-label">Starting point</span><span class="input-wrap"><input id="start-input" name="start" list="place-suggestions" autocomplete="off" value="Connaught Place" placeholder="Enter a starting location" required><button class="locate-button" type="button" id="locate-button" aria-label="Use my current location" title="Use my current location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></span></label>
+                <label><span class="field-label">Destination</span><span class="input-wrap"><input id="end-input" name="destination" list="place-suggestions" autocomplete="off" value="India Gate" placeholder="Enter a destination" required><span class="field-pin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span></span></label>
+              </div>
+              <datalist id="place-suggestions"><option value="Connaught Place"><option value="India Gate"><option value="New Delhi Railway Station"><option value="Jantar Mantar"><option value="Lodhi Garden"><option value="Rashtrapati Bhavan"></datalist>
+              <div class="planner-actions">
+                <button class="button button-primary" type="submit" id="find-route-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19c5 0 2-8 7-8"/></svg>Find safe route</button>
+                <button class="button button-secondary" type="button" id="clear-route-button">Clear</button>
+              </div>
+            </form>
+            <div class="route-result" id="route-result" aria-live="polite">
+              <div class="route-result-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg><span>Safe detour found</span></div>
+              <div class="route-metrics"><div><div class="route-metric-label">DISTANCE</div><div class="route-metric-value" id="route-distance">—</div></div><div><div class="route-metric-label">WALKING TIME</div><div class="route-metric-value" id="route-time">—</div></div></div>
+              <div class="route-disclaimer">Simulated walking estimate · active work zones are avoided</div>
+            </div>
+            <div class="section-divider"></div>
+            <h3 class="safety-heading">Pedestrian safety</h3>
+            <div class="safety-row"><span class="safety-symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 16H3l9-16Z"/><path d="M12 9v4m0 3h.01"/></svg></span><div class="safety-copy"><strong id="warning-count">No active zone warnings</strong>Keep clear of barricades and posted work areas.</div></div>
+            <div class="safety-row"><span class="safety-symbol safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg></span><div class="safety-copy"><strong>Stay on marked walkways</strong>Use the green route and follow local signs.</div></div>
+          </article>
+        </section>
+
+        <section class="lower-grid" aria-label="Zone and hardware management">
+          <article class="card section-card" id="construction-zones">
+            <div class="card-header"><div><h2 class="card-title">Construction zones</h2><div class="card-subtitle">Manage restricted areas on the map</div></div><span class="zone-count" id="zone-count-badge">0 zones</span></div>
+            <div class="zone-list" id="zone-list" aria-live="polite"></div>
+            <form class="zone-form" id="zone-form">
+              <div class="zone-form-title">Add a construction zone</div>
+              <div class="zone-form-grid">
+                <label><span class="field-small-label">Zone name</span><input class="field-control" id="zone-name" name="name" placeholder="e.g. Sidewalk works" required maxlength="60"></label>
+                <label><span class="field-small-label">Location</span><input class="field-control" id="zone-location" name="location" placeholder="Street or place" required maxlength="120"></label>
+                <label><span class="field-small-label">Status</span><select class="field-control" id="zone-status" name="status"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+                <div><span class="field-small-label" aria-hidden="true">&nbsp;</span><button class="button button-primary" type="submit" id="add-zone-button">Add zone</button></div>
+              </div>
+            </form>
+          </article>
+
+          <article class="card section-card hardware-card" id="hardware">
+            <div class="card-header"><div><h2 class="card-title">Hardware monitoring</h2><div class="card-subtitle">Future ESP32 integration</div></div><span class="hardware-sim-label">SIMULATED</span></div>
+            <div class="hardware-summary"><div><div class="hardware-summary-label">ESP32 connection</div><div class="hardware-summary-value">Not connected · demo mode</div></div><span class="hardware-status-dot simulated" aria-hidden="true"></span></div>
+            <div class="hardware-grid">
+              <div class="hardware-tile"><div class="hardware-tile-head"><span>Obstacle detection</span><svg viewBox="0 0 24 24" fill="none" stroke="#a0aaba" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 0 0 18m0-14a5 5 0 0 0 0 10m0-5h.01"/></svg></div><div class="hardware-tile-value muted">Awaiting sensor</div></div>
+              <div class="hardware-tile"><div class="hardware-tile-head"><span>Warning LED</span><svg viewBox="0 0 24 24" fill="none" stroke="#a0aaba" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6m-5 4h4m-2-20a7 7 0 0 0-4 12.7c.5.4 1 1.3 1 2.3h6c0-1 .5-1.9 1-2.3A7 7 0 0 0 12 2Z"/></svg></div><div class="hardware-tile-value muted">Inactive · demo</div></div>
+              <div class="hardware-tile"><div class="hardware-tile-head"><span>Buzzer</span><svg viewBox="0 0 24 24" fill="none" stroke="#a0aaba" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 4a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></div><div class="hardware-tile-value muted">Inactive · demo</div></div>
+              <div class="hardware-tile"><div class="hardware-tile-head"><span>System mode</span><svg viewBox="0 0 24 24" fill="none" stroke="#a0aaba" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></div><div class="hardware-tile-value">Simulation only</div></div>
+            </div>
+            <p class="hardware-note">No physical device is connected. Sensor, LED and buzzer values are not live hardware readings.</p>
+          </article>
+        </section>
+
+        <section class="about-section" id="about">
+          <div class="eyebrow">About this project</div>
+          <h2>Smarter routes. Safer walks.</h2>
+          <p>The Construction Zone Pedestrian Detour Builder is a demonstration of a safer, more accessible way to navigate city streets. It maps marked work zones and calculates a simulated pedestrian detour around active restricted areas. Map data © OpenStreetMap contributors.</p>
+          <div class="about-tags"><span class="about-tag">Leaflet maps</span><span class="about-tag">OpenStreetMap</span><span class="about-tag">Local demo routing</span><span class="about-tag">ESP32-ready concept</span></div>
+        </section>
+        <footer class="page-footer">Construction Zone Pedestrian Detour Builder &nbsp;·&nbsp; College demonstration prototype</footer>
+      </div>
+    </main>
+  </div>
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script src="assets/app.js" defer></script>
+</body>
+</html>

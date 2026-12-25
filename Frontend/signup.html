@@ -1,0 +1,45 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101d35">
+  <title>Create account · Detour Builder</title>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body class="auth-page">
+  <main class="auth-layout">
+    <a class="auth-brand" href="/" aria-label="Detour Builder home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5l8-2 8 2v14l-8 2-8-2Z"/><path d="m4 5 8 2 8-2M12 7v14"/><path d="m8 14 2 2 5-5"/></svg>
+      </span>
+      <span><strong>Detour Builder</strong><small>Pedestrian safety platform</small></span>
+    </a>
+    <section class="auth-card" aria-labelledby="auth-title">
+      <div class="auth-eyebrow">SMART-CITY PEDESTRIAN SAFETY</div>
+      <h1 id="auth-title">Create your account</h1>
+      <p class="auth-intro">Sign up to save and manage construction zones.</p>
+      <div class="auth-message" id="auth-message" role="alert" aria-live="polite" hidden></div>
+      <form id="signup-form" data-endpoint="/api/auth/signup">
+        <label class="auth-field" for="signup-username">
+          <span>Username</span>
+          <input id="signup-username" name="username" type="text" autocomplete="username" placeholder="3–32 letters, numbers, or _" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}">
+        </label>
+        <label class="auth-field" for="signup-email">
+          <span>Email address</span>
+          <input id="signup-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
+        </label>
+        <label class="auth-field" for="signup-password">
+          <span>Password</span>
+          <input id="signup-password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8" maxlength="256">
+        </label>
+        <button class="button button-primary auth-submit" type="submit">Create account</button>
+      </form>
+      <p class="auth-switch">Already have an account? <a href="/login">Sign in</a></p>
+    </section>
+    <p class="auth-footnote">Passwords are hashed before they are stored.</p>
+  </main>
+  <script src="assets/auth.js" defer></script>
+</body>
+</html>
