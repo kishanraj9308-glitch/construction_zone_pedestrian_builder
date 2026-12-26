@@ -66,7 +66,8 @@ class ConstructionZoneApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json["zones"]), 3)
-        self.assertTrue(all(zone["location"].endswith("New Delhi") for zone in response.json["zones"]))
+        self.assertTrue(all(zone["location"].endswith(", Bhopal") for zone in response.json["zones"]))
+        self.assertEqual({zone["source"] for zone in response.json["zones"]}, {"demo"})
 
     def test_deleted_demo_zone_is_not_reseeded(self):
         with backend.database_connection() as connection:
@@ -77,21 +78,53 @@ class ConstructionZoneApiTests(unittest.TestCase):
         zone_ids = {zone["id"] for zone in self.client.get("/api/zones").json["zones"]}
         self.assertNotIn("india-demo-1", zone_ids)
 
+    def test_existing_database_updates_only_surviving_demo_zones(self):
+        self.create_account()
+        manual = self.client.post(
+            "/api/zones",
+            json={"name": "Manual test zone", "location": "Indore", "lat": 22.7196, "lon": 75.8577},
+        ).json["zone"]
+        with backend.database_connection() as connection:
+            connection.execute("UPDATE app_metadata SET value = 'true' WHERE `key` = 'demo_zones_seeded'")
+            connection.execute(
+                """
+                UPDATE construction_zones
+                SET name = 'Central Vista roadworks', location = 'Kartavya Path, New Delhi',
+                    lat = 28.6218, lon = 77.2231, active = 0, radius = 110
+                WHERE id = 'india-demo-1'
+                """
+            )
+            connection.execute("DELETE FROM construction_zones WHERE id = 'india-demo-2'")
+
+        backend.initialize_database()
+        backend.initialize_database()
+
+        zones = {zone["id"]: zone for zone in self.client.get("/api/zones").json["zones"]}
+        migrated = zones["india-demo-1"]
+        self.assertEqual(migrated["name"], "Bharat Bhavan sample zone")
+        self.assertEqual(migrated["location"], "Shyamla Hills, Bhopal")
+        self.assertEqual((migrated["lat"], migrated["lon"]), (23.24659, 77.39281))
+        self.assertFalse(migrated["active"])
+        self.assertEqual(migrated["radius"], 110)
+        self.assertNotIn("india-demo-2", zones)
+        self.assertEqual(zones[manual["id"]], manual)
+
     def test_zone_crud_persists_changes(self):
         self.create_account()
         created = self.client.post(
             "/api/zones",
             json={
                 "name": "Test roadworks",
-                "location": "India Gate, New Delhi",
-                "lat": 28.6129,
-                "lon": 77.2295,
+                "location": "Bharat Bhavan, Bhopal",
+                "lat": 23.24659,
+                "lon": 77.39281,
                 "active": True,
             },
         )
         self.assertEqual(created.status_code, 201)
         zone_id = created.json["zone"]["id"]
-        self.assertEqual(created.json["zone"]["location"], "India Gate, New Delhi")
+        self.assertEqual(created.json["zone"]["location"], "Bharat Bhavan, Bhopal")
+        self.assertEqual(created.json["zone"]["source"], "manual")
 
         updated = self.client.patch(f"/api/zones/{zone_id}", json={"active": False})
         self.assertEqual(updated.status_code, 200)

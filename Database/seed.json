@@ -1,0 +1,29 @@
+[
+  {
+    "id": "india-demo-1",
+    "name": "Bharat Bhavan sample zone",
+    "location": "Shyamla Hills, Bhopal",
+    "lat": 23.24659,
+    "lon": 77.39281,
+    "active": 1,
+    "radius": 130
+  },
+  {
+    "id": "india-demo-2",
+    "name": "Bhopal Junction sample zone",
+    "location": "Bhopal Junction, Bhopal",
+    "lat": 23.26649,
+    "lon": 77.41308,
+    "active": 1,
+    "radius": 95
+  },
+  {
+    "id": "india-demo-3",
+    "name": "Rani Kamalapati station sample zone",
+    "location": "Habibganj, Bhopal",
+    "lat": 23.22088,
+    "lon": 77.43937,
+    "active": 0,
+    "radius": 80
+  }
+]
